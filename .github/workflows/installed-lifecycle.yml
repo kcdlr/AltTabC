@@ -1,0 +1,63 @@
+name: Installed lifecycle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installed-lifecycle:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+      INNO_SHA256: 8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0
+    steps:
+      - name: Check out selected revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install fixed Inno Setup compiler
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+            throw 'This workflow requires a disposable GitHub-hosted runner.'
+          }
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          $directory = Join-Path $env:RUNNER_TEMP 'inno-7.1.1'
+          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $setup
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash
+          if ($actual -ne $env:INNO_SHA256) { throw "Inno Setup hash mismatch: $actual" }
+          $process = Start-Process -FilePath $setup -ArgumentList @(
+            '/PORTABLE=1', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$directory"
+          ) -Wait -PassThru
+          $compiler = Join-Path $directory 'ISCC.exe'
+          if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $compiler)) {
+            throw "Inno Setup bootstrap failed: $($process.ExitCode)"
+          }
+          "INNO_COMPILER=$compiler" >> $env:GITHUB_ENV
+
+      - name: Build, run native tests, and package
+        shell: pwsh
+        run: |
+          $version = "0.0.$env:GITHUB_RUN_NUMBER"
+          .\package.ps1 -Version $version -InnoCompiler $env:INNO_COMPILER `
+            -CertificatePath '' -CertificatePassword ''
+          "ALTTABC_TEST_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Verify package hashes
+        shell: pwsh
+        run: |
+          $directory = Join-Path $PWD "dist\$env:ALTTABC_TEST_VERSION"
+          Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS.txt') | ForEach-Object {
+            if ($_ -notmatch '^([0-9a-f]{64})  (.+)$') { throw "Invalid checksum line: $_" }
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $directory $Matches[2])).Hash.ToLowerInvariant()
+            if ($actual -ne $Matches[1]) { throw "Checksum mismatch: $($Matches[2])" }
+          }
+
+      - name: Exercise installed lifecycle
+        shell: pwsh
+        run: |
+          $version = $env:ALTTABC_TEST_VERSION
+          $installer = Join-Path $PWD "dist\$version\AltTabC-v$version-windows-x64-setup.exe"
+          .\tests\InstalledLifecycle.ps1 -Installer $installer -Version $version

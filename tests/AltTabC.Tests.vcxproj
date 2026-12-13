@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{0E29E8B5-3E4A-4C69-A7A0-4FB73B2F1E7C}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)artifacts\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)obj\$(ProjectName)\$(Configuration)\</IntDir>
+    <TargetName>AltTabC.Tests</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>comctl32.lib;dwmapi.lib;gdiplus.lib;shell32.lib;advapi32.lib;bcrypt.lib;taskschd.lib;ole32.lib;oleaut32.lib;user32.lib;gdi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <Optimization>MaxSpeed</Optimization>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>comctl32.lib;dwmapi.lib;gdiplus.lib;shell32.lib;advapi32.lib;bcrypt.lib;taskschd.lib;ole32.lib;oleaut32.lib;user32.lib;gdi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Tests.cpp" />
+    <ClCompile Include="StateModelTests.cpp" />
+    <ClCompile Include="AppControllerIntegrationTests.cpp" />
+    <ClCompile Include="RestartProcessTests.cpp" />
+    <ClCompile Include="WindowCommandsTests.cpp" />
+    <ClCompile Include="..\src\AppController.cpp" />
+    <ClCompile Include="..\src\ControllerEventState.cpp" />
+    <ClCompile Include="..\src\ContextMenuPresenter.cpp" />
+    <ClCompile Include="..\src\Diagnostics.cpp" />
+    <ClCompile Include="..\src\InputHook.cpp" />
+    <ClCompile Include="..\src\MetadataLoader.cpp" />
+    <ClCompile Include="..\src\OverlayView.cpp" />
+    <ClCompile Include="..\src\RecoveryState.cpp" />
+    <ClCompile Include="..\src\RestartProcess.cpp" />
+    <ClCompile Include="..\src\RuntimeOrder.cpp" />
+    <ClCompile Include="..\src\StartupTask.cpp" />
+    <ClCompile Include="..\src\SwitcherSession.cpp" />
+    <ClCompile Include="..\src\TitleRenameSettings.cpp" />
+    <ClCompile Include="..\src\TrayIcon.cpp" />
+    <ClCompile Include="..\src\TrayWindowManager.cpp" />
+    <ClCompile Include="..\src\WindowCatalog.cpp" />
+    <ClCompile Include="..\src\WindowCommands.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="StateModelTests.h" />
+    <ClInclude Include="AppControllerIntegrationTests.h" />
+    <ClInclude Include="RestartProcessTests.h" />
+    <ClInclude Include="WindowCommandsTests.h" />
+    <ClInclude Include="..\src\ActivationPolicy.h" />
+    <ClInclude Include="..\src\ControllerDisplayModel.h" />
+    <ClInclude Include="..\src\ControllerEventState.h" />
+    <ClInclude Include="..\src\EventTime.h" />
+    <ClInclude Include="..\src\MetadataLedger.h" />
+    <ClInclude Include="..\src\InteractionGate.h" />
+    <ClInclude Include="..\src\IdentityRegistry.h" />
+    <ClInclude Include="..\src\CoreTypes.h" />
+    <ClInclude Include="..\src\InputPolicy.h" />
+    <ClInclude Include="..\src\PointerPolicy.h" />
+    <ClInclude Include="..\src\ProcessIdentity.h" />
+    <ClInclude Include="..\src\RecoveryPolicy.h" />
+    <ClInclude Include="..\src\RecoveryState.h" />
+    <ClInclude Include="..\src\RestartProcess.h" />
+    <ClInclude Include="..\src\RuntimeOrder.h" />
+    <ClInclude Include="..\src\StartupTask.h" />
+    <ClInclude Include="..\src\SwitcherSession.h" />
+    <ClInclude Include="..\src\ThumbnailPolicy.h" />
+    <ClInclude Include="..\src\TitleRenamePolicy.h" />
+    <ClInclude Include="..\src\TitleRenameSettings.h" />
+    <ClInclude Include="..\src\TrayVisibilityPolicy.h" />
+    <ClInclude Include="..\src\WindowCommands.h" />
+    <ClInclude Include="..\src\WindowEventPolicy.h" />
+    <ClInclude Include="..\src\ZOrderPolicy.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ActivationWorkerTests.cpp" />
+    <ClCompile Include="ForegroundActivationTests.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\src\ActivationWorker.cpp" />
+    <ClCompile Include="..\src\ForegroundActivation.cpp" />
+    <ClCompile Include="..\src\InstallState.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\ActivationWorker.h" />
+    <ClInclude Include="..\src\ForegroundActivation.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\ArrowNavigationPolicy.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="MetadataLoaderTests.cpp" />
+    <ClInclude Include="MetadataLoaderTests.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="OverlayViewTests.cpp" />
+    <ClInclude Include="OverlayViewTests.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\src\WindowAudio.cpp" />
+    <ClCompile Include="..\src\VolumeDialog.cpp" />
+    <ClInclude Include="..\src\WindowAudio.h" />
+    <ClInclude Include="..\src\VolumeDialog.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="WindowAudioTests.cpp" />
+    <ClInclude Include="WindowAudioTests.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

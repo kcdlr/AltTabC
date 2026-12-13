@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{0A787756-EAF5-4B50-995A-9853D37A2A6A}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>AltTabC</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)artifacts\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)obj\$(ProjectName)\$(Configuration)\</IntDir>
+    <TargetName>AltTabC</TargetName>
+    <AltTabCVersion Condition="'$(AltTabCVersion)'==''">0.0.0</AltTabCVersion>
+    <VersionMajor Condition="'$(VersionMajor)'==''">0</VersionMajor>
+    <VersionMinor Condition="'$(VersionMinor)'==''">0</VersionMinor>
+    <VersionPatch Condition="'$(VersionPatch)'==''">0</VersionPatch>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>comctl32.lib;dwmapi.lib;gdiplus.lib;shell32.lib;advapi32.lib;bcrypt.lib;taskschd.lib;ole32.lib;oleaut32.lib;user32.lib;gdi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <AdditionalDependencies>comctl32.lib;dwmapi.lib;gdiplus.lib;shell32.lib;advapi32.lib;bcrypt.lib;taskschd.lib;ole32.lib;oleaut32.lib;user32.lib;gdi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="ActivationWorker.cpp" />
+    <ClCompile Include="InstallState.cpp" />
+    <ClCompile Include="ForegroundActivation.cpp" />
+    <ClCompile Include="AppController.cpp" />
+    <ClCompile Include="ControllerEventState.cpp" />
+    <ClCompile Include="ContextMenuPresenter.cpp" />
+    <ClCompile Include="Diagnostics.cpp" />
+    <ClCompile Include="InputHook.cpp" />
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="MetadataLoader.cpp" />
+    <ClCompile Include="OverlayView.cpp" />
+    <ClCompile Include="RecoveryState.cpp" />
+    <ClCompile Include="RestartProcess.cpp" />
+    <ClCompile Include="RuntimeOrder.cpp" />
+    <ClCompile Include="StartupTask.cpp" />
+    <ClCompile Include="SwitcherSession.cpp" />
+    <ClCompile Include="TitleRenameSettings.cpp" />
+    <ClCompile Include="TrayIcon.cpp" />
+    <ClCompile Include="TrayWindowManager.cpp" />
+    <ClCompile Include="WindowCatalog.cpp" />
+    <ClCompile Include="WindowCommands.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="ActivationWorker.h" />
+    <ClInclude Include="InstallState.h" />
+    <ClInclude Include="ForegroundActivation.h" />
+    <ClInclude Include="ActivationPolicy.h" />
+    <ClInclude Include="ArrowNavigationPolicy.h" />
+    <ClInclude Include="ControllerDisplayModel.h" />
+    <ClInclude Include="ControllerEventState.h" />
+    <ClInclude Include="EventTime.h" />
+    <ClInclude Include="MetadataLedger.h" />
+    <ClInclude Include="InteractionGate.h" />
+    <ClInclude Include="IdentityRegistry.h" />
+    <ClInclude Include="AppController.h" />
+    <ClInclude Include="ContextMenuPresenter.h" />
+    <ClInclude Include="CoreTypes.h" />
+    <ClInclude Include="Diagnostics.h" />
+    <ClInclude Include="GdiPlusSession.h" />
+    <ClInclude Include="InputHook.h" />
+    <ClInclude Include="InputPolicy.h" />
+    <ClInclude Include="MetadataLoader.h" />
+    <ClInclude Include="OverlayView.h" />
+    <ClInclude Include="PointerPolicy.h" />
+    <ClInclude Include="ProcessIdentity.h" />
+    <ClInclude Include="RecoveryPolicy.h" />
+    <ClInclude Include="RecoveryState.h" />
+    <ClInclude Include="RestartProcess.h" />
+    <ClInclude Include="RuntimeOrder.h" />
+    <ClInclude Include="StartupTask.h" />
+    <ClInclude Include="SwitcherSession.h" />
+    <ClInclude Include="ThumbnailPolicy.h" />
+    <ClInclude Include="TitleRenamePolicy.h" />
+    <ClInclude Include="TitleRenameSettings.h" />
+    <ClInclude Include="TrayIcon.h" />
+    <ClInclude Include="TrayVisibilityPolicy.h" />
+    <ClInclude Include="TrayWindowManager.h" />
+    <ClInclude Include="UniqueHandles.h" />
+    <ClInclude Include="WindowCatalog.h" />
+    <ClInclude Include="WindowCommands.h" />
+    <ClInclude Include="WindowEventPolicy.h" />
+    <ClInclude Include="ZOrderPolicy.h" />
+    <ClInclude Include="..\third_party\powertoys\AltWindowCycleLogic.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="app.manifest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="version.rc">
+      <PreprocessorDefinitions>ALTTABC_VERSION_MAJOR=$(VersionMajor);ALTTABC_VERSION_MINOR=$(VersionMinor);ALTTABC_VERSION_PATCH=$(VersionPatch);ALTTABC_VERSION_STRING=\"$(AltTabCVersion)\";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="WindowAudio.cpp" />
+    <ClCompile Include="VolumeDialog.cpp" />
+    <ClInclude Include="WindowAudio.h" />
+    <ClInclude Include="VolumeDialog.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

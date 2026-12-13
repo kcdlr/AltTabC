@@ -1,0 +1,209 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: SemVer version without the v prefix
+        required: true
+        type: string
+      prerelease:
+        description: Publish as a prerelease
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2025
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      TAG: v${{ inputs.version }}
+      INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+      INNO_SHA256: 8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0
+    steps:
+      - name: Check out main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Validate release request
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'Releases must be dispatched from main.' }
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'version must be X.Y.Z.' }
+          git show-ref --tags --verify --quiet "refs/tags/$env:TAG"
+          if ($LASTEXITCODE -eq 0) {
+            $existing = git rev-parse "$($env:TAG)^{}"
+            if ($LASTEXITCODE -ne 0 -or $existing -ne $env:GITHUB_SHA) {
+              throw "Tag $env:TAG points to another commit."
+            }
+            $draft = gh release view $env:TAG --json isDraft --jq .isDraft 2>$null
+            if ($LASTEXITCODE -eq 0 -and $draft -ne 'true') {
+              throw 'Only an existing draft release can be resumed.'
+            }
+          } elseif ($LASTEXITCODE -ne 1) {
+            throw 'Could not inspect the release tag.'
+          }
+
+      - name: Install fixed Inno Setup compiler
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          $directory = Join-Path $env:RUNNER_TEMP 'inno-7.1.1'
+          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $setup
+          $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash
+          if ($actual -ne $env:INNO_SHA256) { throw "Inno Setup hash mismatch: $actual" }
+          $process = Start-Process -FilePath $setup -ArgumentList @(
+            '/PORTABLE=1', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$directory"
+          ) -Wait -PassThru
+          $compiler = Join-Path $directory 'ISCC.exe'
+          if (-not (Test-Path -LiteralPath $compiler)) {
+            throw "Inno Setup bootstrap failed: $($process.ExitCode)"
+          }
+          "INNO_COMPILER=$compiler" >> $env:GITHUB_ENV
+
+      - name: Prepare optional signing certificate
+        shell: pwsh
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
+        run: |
+          if (-not $env:CERTIFICATE_BASE64) { exit 0 }
+          $certificate = Join-Path $env:RUNNER_TEMP 'AltTabC-signing.pfx'
+          [IO.File]::WriteAllBytes($certificate, [Convert]::FromBase64String($env:CERTIFICATE_BASE64))
+          "ALTTABC_SIGN_PFX=$certificate" >> $env:GITHUB_ENV
+
+      - name: Build, test, and package
+        shell: pwsh
+        env:
+          ALTTABC_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+        run: .\package.ps1 -Version $env:VERSION -InnoCompiler $env:INNO_COMPILER
+
+      - name: Verify hashes and optional signature
+        shell: pwsh
+        run: |
+          $directory = Join-Path $PWD "dist\$env:VERSION"
+          Get-Content -LiteralPath (Join-Path $directory 'SHA256SUMS.txt') | ForEach-Object {
+            if ($_ -notmatch '^([0-9a-f]{64})  (.+)$') { throw "Invalid checksum line: $_" }
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $directory $Matches[2])).Hash.ToLowerInvariant()
+            if ($actual -ne $Matches[1]) { throw "Checksum mismatch: $($Matches[2])" }
+          }
+          if ($env:ALTTABC_SIGN_PFX) {
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+              Where-Object FullName -Match '\\x64\\signtool\.exe$' | Sort-Object FullName -Descending | Select-Object -First 1
+            & $signtool.FullName verify /pa /all (Join-Path $directory "AltTabC-v$env:VERSION-windows-x64-setup.exe")
+            if ($LASTEXITCODE -ne 0) { throw 'Installer signature verification failed.' }
+            $expanded = Join-Path $env:RUNNER_TEMP 'portable-signature-check'
+            Expand-Archive -LiteralPath (Join-Path $directory "AltTabC-v$env:VERSION-windows-x64-portable.zip") -DestinationPath $expanded
+            & $signtool.FullName verify /pa /all (Join-Path $expanded 'AltTabC.exe')
+            if ($LASTEXITCODE -ne 0) { throw 'Portable executable signature verification failed.' }
+          }
+
+      - name: Test silent install and uninstall
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD "dist\$env:VERSION\AltTabC-v$env:VERSION-windows-x64-setup.exe"
+          $setup = Start-Process -FilePath $installer -ArgumentList @(
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          ) -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Silent install failed: $($setup.ExitCode)" }
+          $installed = (Get-ItemProperty -LiteralPath 'HKLM:\Software\AltTabC').InstallPath
+          if (-not (Test-Path -LiteralPath $installed)) { throw 'Installed executable is missing.' }
+          $actualVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($installed).ProductVersion
+          if ($actualVersion -ne $env:VERSION) { throw "Installed version mismatch: $actualVersion" }
+          $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          $taskName = "AltTabC-Startup-$sid"
+          $helper = Start-Process -FilePath $installed -ArgumentList @(
+            '--startup-task', 'install', '--requester-sid', $sid
+          ) -Wait -PassThru
+          if ($helper.ExitCode -ne 0) { throw "Startup task registration failed: $($helper.ExitCode)" }
+          $query = Start-Process -FilePath $installed -ArgumentList @(
+            '--startup-task', 'query'
+          ) -Wait -PassThru
+          if ($query.ExitCode -ne 0) { throw "Registered startup task is invalid: $($query.ExitCode)" }
+          $task = Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+          function Resolve-TaskIdentity([string]$value) {
+            if ($value -match '^S-1-') { return $value }
+            return ([Security.Principal.NTAccount]$value).Translate(
+              [Security.Principal.SecurityIdentifier]).Value
+          }
+          if ($task.Principal.RunLevel -ne 'Highest' -or
+              $task.Principal.LogonType -ne 'Interactive') {
+            throw 'Startup task principal is not highest interactive.'
+          }
+          $taskUser = Resolve-TaskIdentity $task.Principal.UserId
+          if ($taskUser -ne $sid) { throw 'Startup task principal belongs to another user.' }
+          if ($task.Triggers.Count -ne 1 -or $task.Triggers[0].CimClass.CimClassName -ne 'MSFT_TaskLogonTrigger') {
+            throw 'Startup task trigger is not a single logon trigger.'
+          }
+          $triggerUser = Resolve-TaskIdentity $task.Triggers[0].UserId
+          if ($triggerUser -ne $sid) { throw 'Startup task trigger belongs to another user.' }
+          if ($task.Actions.Count -ne 1 -or $task.Actions[0].Execute -ne $installed -or
+              $task.Actions[0].Arguments -or
+              $task.Actions[0].WorkingDirectory -ne (Split-Path -Parent $installed)) {
+            throw 'Startup task action differs from the installed executable.'
+          }
+          $acl = Get-Acl -LiteralPath (Join-Path $env:windir "System32\Tasks\$taskName")
+          if (-not $acl.AreAccessRulesProtected) { throw 'Startup task DACL permits inheritance.' }
+          $rules = @($acl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]))
+          $expected = @{
+            'S-1-5-18' = 2032127
+            'S-1-5-32-544' = 2032127
+            $sid = 1179817
+          }
+          if ($rules.Count -ne $expected.Count) { throw 'Startup task DACL has extra or missing ACEs.' }
+          foreach ($rule in $rules) {
+            $identity = $rule.IdentityReference.Value
+            if (-not $expected.ContainsKey($identity) -or
+                $rule.AccessControlType -ne 'Allow' -or
+                [int]$rule.FileSystemRights -ne $expected[$identity] -or
+                $rule.IsInherited -or $rule.InheritanceFlags -ne 'None' -or
+                $rule.PropagationFlags -ne 'None') {
+              throw "Unexpected startup task ACE: $identity"
+            }
+          }
+          $uninstaller = Join-Path (Split-Path -Parent $installed) 'unins000.exe'
+          if ($env:ALTTABC_SIGN_PFX -and
+              (Get-AuthenticodeSignature -LiteralPath $uninstaller).Status -ne 'Valid') {
+            throw 'Installed uninstaller signature verification failed.'
+          }
+          $uninstall = Start-Process -FilePath $uninstaller -ArgumentList @(
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          ) -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "Silent uninstall failed: $($uninstall.ExitCode)" }
+          if (Test-Path -LiteralPath 'HKLM:\Software\AltTabC') { throw 'Installer registry marker remains.' }
+          if (Test-Path -LiteralPath $installed) { throw 'Installed executable remains.' }
+          if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
+            throw 'Startup task remains after uninstall.'
+          }
+
+      - name: Publish release
+        shell: pwsh
+        run: |
+          git show-ref --tags --verify --quiet "refs/tags/$env:TAG"
+          $tagExists = $LASTEXITCODE -eq 0
+          if (-not $tagExists -and $LASTEXITCODE -ne 1) {
+            throw 'Could not inspect the release tag.'
+          }
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            $createArgs = @('release', 'create', $env:TAG, '--draft', '--generate-notes',
+              '--title', "AltTabC $env:TAG")
+            if ($tagExists) { $createArgs += '--verify-tag' }
+            else { $createArgs += @('--target', $env:GITHUB_SHA) }
+            gh @createArgs
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' }
+          }
+          $directory = Join-Path $PWD "dist\$env:VERSION"
+          gh release upload $env:TAG --clobber `
+            (Join-Path $directory "AltTabC-v$env:VERSION-windows-x64-portable.zip") `
+            (Join-Path $directory "AltTabC-v$env:VERSION-windows-x64-setup.exe") `
+            (Join-Path $directory "AltTabC-v$env:VERSION-windows-x64-installer.zip") `
+            (Join-Path $directory 'SHA256SUMS.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not upload release assets.' }
+          gh release edit $env:TAG --draft=false --prerelease=${{ inputs.prerelease }}
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release.' }

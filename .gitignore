@@ -1,0 +1,18 @@
+/artifacts/
+/obj/
+/dist/
+tools/__pycache__/
+/.vs/
+*.user
+*.suo
+
+# Local diagnostics, credentials and chat exports
+*.log
+*.dmp
+*.pfx
+*.p12
+*.key
+*.pem
+.env
+.env.*
+/chatgpt_*.md
