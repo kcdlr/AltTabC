@@ -133,7 +133,7 @@ bool AppController::Initialize(const std::optional<RecoveryState>& recoveryState
     tray_.SetNativeTitleRenameEnabled(nativeTitleRenameEnabled_);
     tray_.SetStartupTaskState(startupTaskAvailable_, startupTaskEnabled_,
                               startupTaskState != StartupTaskState::Error);
-    if (!tray_.Initialize(controller_)) return false;
+    tray_.Initialize(controller_);
     if (!trayWindows_.Initialize(controller_)) return false;
     if (!InstallWinEvents()) return false;
     if (!activationWorker_.Start(controller_, WM_APP_ACTIVATION_COMPLETE)) return false;
@@ -1593,7 +1593,9 @@ LRESULT AppController::HandleMessage(HWND hwnd, UINT message, WPARAM wParam, LPA
         return 0;
     case WM_TIMER:
         if (wParam == TIMER_HEARTBEAT) {
-            heartbeat_.store(GetTickCount64(), std::memory_order_release);
+            const auto now = GetTickCount64();
+            heartbeat_.store(now, std::memory_order_release);
+            tray_.RetryIfDue(now);
         } else if (wParam == TIMER_TRAY_WINDOWS) {
             HandleTrayUpdate(trayWindows_.Monitor());
         }

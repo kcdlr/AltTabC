@@ -7,7 +7,10 @@ namespace alttabc
 class TrayIcon
 {
 public:
-    bool Initialize(HWND controller);
+    explicit TrayIcon(decltype(&Shell_NotifyIconW) notify = &Shell_NotifyIconW)
+        : notify_(notify) {}
+    void Initialize(HWND controller);
+    void RetryIfDue(ULONGLONG now);
     void Shutdown();
     void ReRegister();
     void SetInputEnabled(bool enabled);
@@ -15,8 +18,12 @@ public:
     void SetStartupTaskState(bool available, bool checked, bool enabled) noexcept;
     bool HandleCallback(LPARAM eventCode);
 private:
-    bool Add();
+    void UpdateAppearance();
+    void RegisterIcon(ULONGLONG now);
     void ShowMenu();
+    decltype(&Shell_NotifyIconW) notify_;
+    ULONGLONG retryAt_{};
+    UINT retryDelayMs_{};
     HWND controller_{};
     NOTIFYICONDATAW data_{};
     HICON activeIcon_{};

@@ -15,6 +15,8 @@
 #include "../src/SwitcherSession.h"
 #include "../src/ThumbnailPolicy.h"
 #include "../src/TitleRenamePolicy.h"
+#include "../src/GdiPlusSession.h"
+#include "../src/TrayIcon.h"
 #include "../src/TrayVisibilityPolicy.h"
 #include "../src/WindowEventPolicy.h"
 #include "../third_party/powertoys/AltWindowCycleLogic.h"
@@ -238,6 +240,70 @@ void WindowEventPolicyTests()
           "candidate lifetime, visibility, title, and cloak events refresh the catalog");
     Check(!IsCatalogRefreshEvent(EVENT_OBJECT_LOCATIONCHANGE),
           "location changes use the thumbnail-only path");
+}
+
+void TrayIconRegistrationTests()
+{
+    GdiPlusSession gdiplus;
+    Check(gdiplus.Start(), "tray test needs GDI+");
+
+    // Simulate Explorer starting late without changing the desktop's real icons.
+    static std::vector<DWORD> calls;
+    static std::wstring lastTip;
+    static std::optional<DWORD> failOperation;
+    const auto notify = [](DWORD operation, NOTIFYICONDATAW* data) -> BOOL {
+        calls.push_back(operation);
+        if (operation == NIM_ADD) lastTip = data->szTip;
+        return operation != failOperation;
+    };
+    TrayIcon tray(notify);
+    calls.clear();
+    failOperation = NIM_ADD;
+    const auto beforeStart = GetTickCount64();
+    tray.Initialize(GetDesktopWindow());
+    tray.SetInputEnabled(false);
+    tray.RetryIfDue(beforeStart + 999);
+    Check(calls == std::vector<DWORD>{ NIM_ADD }, "retry must wait while the shell starts");
+
+    calls.clear();
+    failOperation = NIM_SETVERSION;
+    const auto firstRetry = GetTickCount64() + 1000;
+    tray.RetryIfDue(firstRetry);
+    tray.RetryIfDue(firstRetry + 1999);
+    Check(calls == std::vector<DWORD>{ NIM_ADD, NIM_SETVERSION, NIM_DELETE },
+          "a partial registration must be removed and the next retry delayed");
+
+    calls.clear();
+    failOperation.reset();
+    tray.RetryIfDue(firstRetry + 2000);
+    tray.RetryIfDue(GetTickCount64() + 60000);
+    Check(calls == std::vector<DWORD>{ NIM_ADD, NIM_SETVERSION } &&
+          lastTip == L"AltTabC（一時停止中）",
+          "retry must restore the current icon state and stop on success");
+
+    failOperation = NIM_ADD;
+    tray.ReRegister();
+    auto retry = GetTickCount64() + 1000;
+    for (const UINT delay : { 2000u, 4000u, 8000u, 15000u, 15000u }) {
+        calls.clear();
+        tray.RetryIfDue(retry);
+        retry += delay;
+        tray.RetryIfDue(retry - 1);
+        Check(calls == std::vector<DWORD>{ NIM_ADD }, "incorrect tray retry interval");
+    }
+    calls.clear();
+    failOperation.reset();
+    tray.ReRegister();
+    tray.RetryIfDue(GetTickCount64() + 60000);
+    Check(calls == std::vector<DWORD>{ NIM_DELETE, NIM_ADD, NIM_SETVERSION },
+          "taskbar creation must retry immediately and cancel the pending retry");
+
+    failOperation = NIM_ADD;
+    tray.ReRegister();
+    tray.Shutdown();
+    calls.clear();
+    tray.RetryIfDue(GetTickCount64() + 60000);
+    Check(calls.empty(), "shutdown must cancel pending icon registration");
 }
 
 void TrayVisibilityPolicyTests()
@@ -921,6 +987,7 @@ int main(int argc, char** argv)
         DragReorderTests();
         SessionTests();
         WindowEventPolicyTests();
+        TrayIconRegistrationTests();
         TrayVisibilityPolicyTests();
         DisplayModelTests();
         ThumbnailPolicyTests();

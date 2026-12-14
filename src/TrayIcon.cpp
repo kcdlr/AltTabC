@@ -1,6 +1,8 @@
 #include "TrayIcon.h"
+#include "Diagnostics.h"
 #include "RestartProcess.h"
 #include "UniqueHandles.h"
+#include <algorithm>
 #include <objbase.h>
 #include <gdiplus.h>
 #include <shellapi.h>
@@ -110,7 +112,7 @@ TPMPARAMS* BuildExclusionAtPoint(POINT point, TPMPARAMS& parameters)
 }
 }
 
-bool TrayIcon::Initialize(HWND controller)
+void TrayIcon::Initialize(HWND controller)
 {
     controller_ = controller;
     activeIcon_ = reinterpret_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),
@@ -123,21 +125,40 @@ bool TrayIcon::Initialize(HWND controller)
     data_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_GUID | NIF_SHOWTIP;
     data_.guidItem = kTrayGuid;
     data_.uCallbackMessage = WM_APP_TRAY;
-    data_.hIcon = activeIcon_ ? activeIcon_ : LoadIconW(nullptr, IDI_APPLICATION);
-    wcscpy_s(data_.szTip, L"AltTabC（実行中）");
-    return Add();
+    UpdateAppearance();
+    RegisterIcon(GetTickCount64());
 }
 
-bool TrayIcon::Add()
+void TrayIcon::RegisterIcon(ULONGLONG now)
 {
-    if (!Shell_NotifyIconW(NIM_ADD, &data_)) return false;
-    data_.uVersion = NOTIFYICON_VERSION_4;
-    return Shell_NotifyIconW(NIM_SETVERSION, &data_) != FALSE;
+    // At sign-in Explorer may still be creating the notification area.
+    // The controller heartbeat retries without blocking the message loop.
+    if (notify_(NIM_ADD, &data_)) {
+        data_.uVersion = NOTIFYICON_VERSION_4;
+        if (notify_(NIM_SETVERSION, &data_)) {
+            if (retryAt_) Diagnostics::Log(L"tray", L"registration recovered");
+            retryAt_ = 0;
+            retryDelayMs_ = 0;
+            return;
+        }
+        notify_(NIM_DELETE, &data_);
+    }
+
+    if (!retryAt_) Diagnostics::Log(L"tray", L"registration failed; retry scheduled");
+    retryDelayMs_ = retryDelayMs_ ? std::min(retryDelayMs_ * 2, 15000u) : 1000u;
+    retryAt_ = now + retryDelayMs_;
+}
+
+void TrayIcon::RetryIfDue(ULONGLONG now)
+{
+    if (retryAt_ && now >= retryAt_) RegisterIcon(now);
 }
 
 void TrayIcon::Shutdown()
 {
-    if (controller_) Shell_NotifyIconW(NIM_DELETE, &data_);
+    retryAt_ = 0;
+    retryDelayMs_ = 0;
+    if (controller_) notify_(NIM_DELETE, &data_);
     controller_ = nullptr;
     data_.hIcon = nullptr;
     if (activeIcon_) { DestroyIcon(activeIcon_); activeIcon_ = nullptr; }
@@ -146,20 +167,27 @@ void TrayIcon::Shutdown()
 
 void TrayIcon::ReRegister()
 {
-    if (controller_) { Shell_NotifyIconW(NIM_DELETE, &data_); Add(); }
+    if (!controller_) return;
+    notify_(NIM_DELETE, &data_);
+    RegisterIcon(GetTickCount64());
+}
+
+void TrayIcon::UpdateAppearance()
+{
+    data_.hIcon = !inputEnabled_ && pausedIcon_ ? pausedIcon_ : activeIcon_;
+    if (!data_.hIcon) data_.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wcscpy_s(data_.szTip, inputEnabled_ ? L"AltTabC（実行中）" : L"AltTabC（一時停止中）");
 }
 
 void TrayIcon::SetInputEnabled(bool enabled)
 {
     inputEnabled_ = enabled;
-    data_.hIcon = enabled
-        ? (activeIcon_ ? activeIcon_ : LoadIconW(nullptr, IDI_APPLICATION))
-        : (pausedIcon_ ? pausedIcon_ : (activeIcon_ ? activeIcon_ : LoadIconW(nullptr, IDI_APPLICATION)));
-    wcscpy_s(data_.szTip, inputEnabled_ ? L"AltTabC（実行中）" : L"AltTabC（一時停止中）");
     if (!controller_) return;
+    UpdateAppearance();
+    if (retryAt_) return;
     NOTIFYICONDATAW update = data_;
     update.uFlags = NIF_ICON | NIF_TIP | NIF_GUID | NIF_SHOWTIP;
-    Shell_NotifyIconW(NIM_MODIFY, &update);
+    if (!notify_(NIM_MODIFY, &update)) ReRegister();
 }
 
 void TrayIcon::SetNativeTitleRenameEnabled(bool enabled) noexcept
@@ -220,7 +248,7 @@ void TrayIcon::ShowMenu()
                                            point.x, point.y, controller_,
                                            BuildExclusionAtPoint(point, positioning));
     PostMessageW(controller_, WM_NULL, 0, 0);
-    Shell_NotifyIconW(NIM_SETFOCUS, &data_);
+    notify_(NIM_SETFOCUS, &data_);
     if (command == kToggleInput) PostMessageW(controller_, WM_APP_TOGGLE_INPUT, 0, 0);
     else if (command == kToggleNativeTitleRename)
         PostMessageW(controller_, WM_APP_TOGGLE_NATIVE_TITLE_RENAME, 0, 0);
